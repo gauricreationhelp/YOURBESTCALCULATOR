@@ -319,3 +319,12 @@ font{vertical-align:baseline}
 @media (max-width:430px){.tools{gap:5px}.tools .ibtn,.tools .cbtn{height:38px}.tools .ibtn{width:38px}.cbtn{padding:0 8px}.brand{font-size:17px}}
 @media (max-width:370px){.tools{gap:4px}.tools .ibtn{width:34px}.tools .cbtn{padding:0 6px;height:34px}.tools .ibtn{height:34px}.brand{font-size:15px;gap:6px}.bar{gap:6px}}
 @media (max-width:340px){#theme{display:none}}
+
+/* logo lockup */
+.brand .bt{display:flex;flex-direction:column;gap:4px;line-height:1}
+.brand .b1{font:800 10px/1 var(--f-head);letter-spacing:.2em;text-transform:uppercase;color:var(--accent)}
+.brand .b2{font:800 19px/1 var(--f-head);letter-spacing:.015em;text-transform:uppercase;color:var(--ink)}
+.brand svg{width:44px;height:44px}
+@media (max-width:520px){.brand .b1{font-size:8.5px}.brand .b2{font-size:15.5px}.brand svg{width:38px;height:38px}}
+@media (max-width:430px){.brand{gap:8px}.brand .b2{font-size:14.5px}}
+@media (max-width:370px){.brand .b1{font-size:7.5px;letter-spacing:.16em}.brand .b2{font-size:12.5px}.brand svg{width:32px;height:32px}}
