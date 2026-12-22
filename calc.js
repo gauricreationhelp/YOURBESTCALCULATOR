@@ -623,6 +623,78 @@ compute(v){
 const x=CALCS.pop();CALCS.splice(CALCS.findIndex(y=>y.cat==='business'),0,x);
 })();
 
+(function(){
+/* measures: base unit g / mL / cm / m2 / piece */
+const MS={
+ weight:{n:'Weight',base:'g',u:[['mg','Milligram (mg)',0.001,'mg'],['g','Gram (g)',1,'g'],['kg','Kilogram (kg)',1000,'kg'],['q','Quintal (100 kg)',100000,'quintal'],['t','Tonne (1000 kg)',1e6,'tonne'],['lb','Pound (lb)',453.59237,'lb'],['oz','Ounce (oz)',28.349523125,'oz'],['tola','Tola (11.664 g)',11.6638038,'tola']],
+  ref:[['kg',1000],['100 g',100],['250 g',250],['500 g',500],['gram',1]],dr:'kg',dq:'g'},
+ volume:{n:'Volume',base:'mL',u:[['ml','Millilitre (mL)',1,'mL'],['l','Litre (L)',1000,'L'],['kl','Kilolitre (1000 L)',1e6,'kL'],['gal','US gallon',3785.411784,'US gal'],['igal','Imperial gallon',4546.09,'imp gal'],['floz','US fluid ounce',29.5735295625,'fl oz']],
+  ref:[['litre',1000],['100 mL',100],['250 mL',250],['500 mL',500],['mL',1]],dr:'l',dq:'ml'},
+ length:{n:'Length',base:'cm',u:[['mm','Millimetre (mm)',0.1,'mm'],['cm','Centimetre (cm)',1,'cm'],['m','Metre (m)',100,'m'],['km','Kilometre (km)',100000,'km'],['in','Inch (in)',2.54,'in'],['ft','Foot (ft)',30.48,'ft'],['yd','Yard (yd)',91.44,'yd']],
+  ref:[['metre',100],['centimetre',1],['foot',30.48],['yard',91.44],['inch',2.54]],dr:'m',dq:'cm'},
+ area:{n:'Area',base:'m²',u:[['cm2','Square centimetre (cm²)',0.0001,'cm²'],['m2','Square metre (m²)',1,'m²'],['ft2','Square foot (sq ft)',0.09290304,'sq ft'],['yd2','Square yard (sq yd)',0.83612736,'sq yd'],['ac','Acre',4046.8564224,'acre'],['ha','Hectare',10000,'hectare']],
+  ref:[['sq ft',0.09290304],['sq yd',0.83612736],['sq m',1],['acre',4046.8564224]],dr:'ft2',dq:'ft2'},
+ count:{n:'Count',base:'pcs',u:[['pc','Piece',1,'pc'],['pair','Pair (2)',2,'pair'],['doz','Dozen (12)',12,'dozen'],['hun','Hundred (100)',100,'hundred'],['gross','Gross (144)',144,'gross'],['th','Thousand (1000)',1000,'thousand']],
+  ref:[['piece',1],['pair',2],['dozen',12],['100 pieces',100]],dr:'pc',dq:'pc'}
+};
+const KEYS=Object.keys(MS);
+const mopts=[['weight','Weight (kg, g, lb)'],['volume','Volume (litre, mL)'],['length','Length (metre, cm, ft)'],['area','Area (sq ft, sq m, acre)'],['count','Count (piece, dozen)']];
+const uo=k=>MS[k].u.map(u=>[u[0],u[1]]);
+const fac=(k,u)=>MS[k].u.find(x=>x[0]===u)[2];
+const sh=(k,u)=>MS[k].u.find(x=>x[0]===u)[3];
+const per=(k,u,n)=>{const p=n*fac(k,u);return p};
+const unitFields=(id,label,key,defk,extra)=>KEYS.map(k=>Object.assign({id:id+'_'+k,l:label,t:'select',o:uo(k),def:MS[k][defk],when:['k',[k]]},extra&&extra(k)));
+const pick=(v,id)=>v[id+'_'+v.k];
+const refRows=(k,rpb)=>MS[k].ref.map(r=>['Rate per '+r[0],M(rpb*r[1],rpb*r[1]<1?4:2)]);
+
+const up=add({id:'unit-price-calculator',cat:'business',t:'Unit Price Calculator',g:'₹/unit',d:'Find the price of any quantity, or how much an amount buys, for weight, litre, metre, area or pieces and dozens.',
+f:[{id:'k',l:'What are you buying by?',t:'select',o:mopts,def:'weight'},
+{id:'rq',l:'Rate is for (quantity)',def:1,gt:0},...unitFields('ru','Rate unit','k','dr'),{id:'rp',l:'Price for that quantity',u:'cur',def:300,min:0},
+{id:'m',l:'What do you want to find?',t:'select',o:[['price','Price of a given quantity'],['qty','Quantity for a given amount']],def:'price'},
+{id:'q',l:'Quantity you need',def:100,gt:0,when:['m',['price']],chips:[1,2,5,10,50,100]},
+...KEYS.map(k=>({id:'qu_'+k,l:'Quantity unit',t:'select',o:uo(k),def:MS[k].dq,when:['k',[k]]})),
+{id:'a',l:'Amount you want to spend',u:'cur',def:50,gt:0,when:['m',['qty']],chips:[10,20,50,100,500]}],
+info:'Rate per base unit = Price ÷ (Quantity × size of the unit). Price of a quantity = Quantity in base units × Rate per base unit. Quantity for an amount = Amount ÷ Rate per base unit, shown in the unit you choose. Base units are gram, millilitre, centimetre, square metre and piece. Example: ₹300 per 1 kg is ₹0.30 per gram, so 100 g costs ₹30 and ₹50 buys 166.667 g. ₹60 per 1 dozen is ₹5 per piece, so 30 pieces cost ₹150.',
+faq:[['Can I use this for litres, metres or pieces and not only kilograms?','Yes. Pick what you are buying by (weight, volume, length, area or count), enter the rate for any quantity, then choose the quantity you need or the amount you want to spend. Oil by the litre, cloth by the metre, plots by the square foot and eggs by the dozen all work the same way.'],['How do I find the price of one piece if I know the price of a dozen?','Choose Count, enter 1 and Dozen as the rate, enter the dozen price, then ask for the price of 1 Piece. The calculator divides the dozen price by 12.'],['Can the rate be for any quantity?','Yes. If a shop sells 250 g for ₹75 or 5 litres for ₹640, enter 250 with Gram or 5 with Litre as the rate quantity and the price. The calculator works out the rate for every other quantity.'],['Which units are supported?','Weight: mg, g, kg, quintal, tonne, lb, oz and tola. Volume: mL, litre, kL and gallons. Length: mm, cm, m, km, inch, foot and yard. Area: cm², m², sq ft, sq yd, acre and hectare. Count: piece, pair, dozen, hundred, gross and thousand.']],
+compute(v){
+  const k=v.k,ru=pick(v,'ru'),qu=pick(v,'qu');
+  const base=v.rq*fac(k,ru),rpb=v.rp/base,ref=refRows(k,rpb);
+  if(v.m==='price'){
+    const qb=v.q*fac(k,qu),price=qb*rpb;
+    return {hero:{l:'Price for '+S(v.q)+' '+sh(k,qu),v:M(price)},rows:[['Quantity in '+MS[k].base,N(qb,4)+' '+MS[k].base],...ref]};
+  }
+  if(!(rpb>0))return {err:'Enter a price greater than zero to find the quantity.'};
+  const qb=v.a/rpb,qv=qb/fac(k,qu);
+  return {hero:{l:'Quantity you get for '+M(v.a),v:N(qv,4)+' '+sh(k,qu)},rows:[['Quantity in '+MS[k].base,N(qb,4)+' '+MS[k].base],...ref]};
+}});
+
+const packs=['a','b','c'];
+const bv=add({id:'best-value-calculator',cat:'business',t:'Best Value Calculator',g:'Best',d:'Compare two or three pack sizes or brands by price per unit and see which one is cheaper and how much you save.',
+f:[{id:'k',l:'What are you comparing?',t:'select',o:mopts,def:'weight'},...unitFields('u','Unit used for all packs','k','dq'),
+{id:'qa',l:'Pack A quantity',def:500,gt:0},{id:'pa',l:'Pack A price',u:'cur',def:130,min:0},
+{id:'qb',l:'Pack B quantity',def:1000,gt:0},{id:'pb',l:'Pack B price',u:'cur',def:240,min:0},
+{id:'qc',l:'Pack C quantity (optional)',def:0,min:0,opt:true},{id:'pc',l:'Pack C price (optional)',u:'cur',def:0,min:0,opt:true}],
+info:'Price per unit = Pack price ÷ Pack quantity. The pack with the lowest price per unit is the best value. Saving per unit = Price per unit of the dearer pack − Price per unit of the cheapest pack. Example: Pack A is 500 g for ₹130 (₹0.26 per g) and Pack B is 1000 g for ₹240 (₹0.24 per g), so Pack B is cheaper by about 7.7%.',
+faq:[['How do I know which pack is better value?','Enter the quantity and price of each pack in the same unit. The calculator shows the price per unit for every pack and marks the cheapest one.'],['Can I compare packs in different sizes, such as 500 g and 1 kg?','Yes. Choose one unit for all packs and enter the quantities in that unit. For 1 kg, enter 1000 when the unit is gram, or enter 0.5 and 1 when the unit is kilogram.'],['Is the cheapest per unit always the right buy?','Not always. A bigger pack can be cheaper per unit but may spoil, expire or take storage space before you use it. Use the result as one input to your decision.'],['Can I compare only two packs?','Yes. Leave Pack C empty or at zero and the calculator compares Pack A and Pack B.']],
+compute(v){
+  const k=v.k,u=pick(v,'u'),f=fac(k,u),sb=sh(k,u);
+  const P=packs.map(p=>({n:p.toUpperCase(),q:v['q'+p],p:v['p'+p]})).filter((x,i)=>i<2||(x.q>0&&x.p>0));
+  P.forEach(x=>{x.u=x.p/x.q});
+  const best=P.reduce((a,b)=>b.u<a.u?b:a),dear=P.reduce((a,b)=>b.u>a.u?b:a);
+  const tie=Math.abs(dear.u-best.u)<1e-12;
+  const d=best.u<1?4:2;
+  const rows=P.map(x=>['Pack '+x.n+' price per '+sb,M(x.u,x.u<1?4:2)+(x===best&&!tie?'  (cheapest)':'')]);
+  if(tie)return {hero:{l:'Result',v:'Same price per unit'},rows};
+  const pct=(dear.u-best.u)/dear.u*100;
+  rows.push(['Pack '+best.n+' is cheaper than Pack '+dear.n+' by',N(pct,2)+'%']);
+  rows.push(['Saving per '+sb+' vs Pack '+dear.n,M(dear.u-best.u,d)]);
+  rows.push(['Saving on '+S(best.q)+' '+sb+' vs Pack '+dear.n,M((dear.u-best.u)*best.q)]);
+  return {hero:{l:'Best value',v:'Pack '+best.n+' at '+M(best.u,d)+' per '+sb},rows};
+}});
+for(const x of [up,bv]){CALCS.splice(CALCS.indexOf(x),1);}
+const wi=CALCS.findIndex(y=>y.id==='weight-price-calculator');CALCS.splice(wi+1,0,up,bv);
+})();
+
 const $=(s,r=document)=>r.querySelector(s);
 const $$=(s,r=document)=>[...r.querySelectorAll(s)];
 const esc=s=>String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));

@@ -84,6 +84,25 @@ if(grid&&pills&&pills.dataset.mode==='filter'){
     if(location.hash==='#search'){q.focus();q.scrollIntoView({block:'center'})}}
   render();
 }
+
+/* header fit: switch to the menu button when translated labels do not fit */
+(function(){
+  var h=document.documentElement,tm=0;
+  function fit(){
+    var nav=document.getElementById('nav'),bar=document.querySelector('.wrap.bar');if(!nav||!bar)return;
+    h.classList.remove('nav-compact');
+    if(window.innerWidth<820)return;
+    if(nav.scrollWidth>nav.clientWidth+1||bar.scrollWidth>bar.clientWidth+1)h.classList.add('nav-compact');
+  }
+  function later(){clearTimeout(tm);tm=setTimeout(fit,60)}
+  fit();
+  window.addEventListener('resize',later);window.addEventListener('load',function(){fit();setTimeout(fit,800);setTimeout(fit,2500)});
+  if(document.fonts&&document.fonts.ready)document.fonts.ready.then(fit);
+  var nav=document.getElementById('nav');
+  if(nav&&window.MutationObserver){new MutationObserver(later).observe(nav,{childList:true,subtree:true,characterData:true})}
+  new MutationObserver(later).observe(h,{attributes:true,attributeFilter:['lang']});
+  window.chFitNav=fit;
+})();
 })();
 
 (function(){
@@ -202,7 +221,19 @@ function full(t,F){
   var nums=[],k=t.replace(NUM,function(m){nums.push(m);return '{}'});
   var r=F[k],m;
   if(r==null&&(m=k.match(/^\{\} (.+) equals$/))&&F[m[1]])r='{} '+F[m[1]]+' के बराबर';
+  if(r==null&&F.__u&&(m=k.match(/^\{\} (.+)$/))&&F.__u[m[1]]!=null)r='{} '+F.__u[m[1]];
   if(r==null&&(m=k.match(/^\{\} (.+)$/))&&F[m[1]]&&!/^[A-Z]{1,3}$/.test(m[1]))r='{} '+F[m[1]];
+  if(r==null&&F.__u){var U=F.__u,u=function(x){return U[x]!=null?U[x]:null},q;
+    if((q=k.match(/^Price for \{\} (.+)$/))&&u(q[1]))r='{} '+u(q[1])+' की कीमत';
+    else if((q=k.match(/^Quantity in (.+)$/))&&u(q[1]))r=u(q[1])+' में मात्रा';
+    else if((q=k.match(/^Rate per \{\} (.+)$/))&&u(q[1]))r='प्रति {} '+u(q[1])+' दर';
+    else if((q=k.match(/^Rate per (.+)$/))&&u(q[1]))r='प्रति '+u(q[1])+' दर';
+    else if((q=k.match(/^Pack ([ABC]) at (.+) per (.+)$/))&&u(q[3]))r='पैक '+q[1]+' '+q[2]+' प्रति '+u(q[3])+' पर';
+    else if((q=k.match(/^Pack ([ABC]) price per (.+)$/))&&u(q[2]))r='पैक '+q[1]+' की कीमत प्रति '+u(q[2]);
+    else if((q=k.match(/^Saving per (.+) vs Pack ([ABC])$/))&&u(q[1]))r='पैक '+q[2]+' की तुलना में प्रति '+u(q[1])+' बचत';
+    else if((q=k.match(/^Saving on \{\} (.+) vs Pack ([ABC])$/))&&u(q[1]))r='पैक '+q[2]+' की तुलना में {} '+u(q[1])+' पर बचत';
+    else if((q=k.match(/^Pack ([ABC]) is cheaper than Pack ([ABC]) by$/)))r='पैक '+q[1]+', पैक '+q[2]+' से सस्ता है';
+  }
   if(r==null&&F.__w){var ch=0,k2=k.replace(/\b(Monday|Tuesday|Wednesday|Thursday|Friday|Saturday|Sunday|January|February|March|April|May|June|July|August|September|October|November|December)\b/g,function(w){ch++;return F.__w[w]});if(ch)r=k2}
   if(r==null)return null;var i=0;
   return r.replace(/\{\}/g,function(){return i<nums.length?nums[i++]:''});
